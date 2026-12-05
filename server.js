@@ -52,6 +52,15 @@ async function initDb() {
       body VARCHAR(2000) NOT NULL,
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
+    CREATE TABLE IF NOT EXISTS friends (
+      id SERIAL PRIMARY KEY,
+      requester_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+      addressee_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+      status VARCHAR(12) NOT NULL DEFAULT 'pending',
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      UNIQUE(requester_id, addressee_id),
+      CHECK (requester_id <> addressee_id)
+    );
     CREATE TABLE IF NOT EXISTS meetings (
       id SERIAL PRIMARY KEY,
       community_id INTEGER REFERENCES communities(id) ON DELETE CASCADE,
@@ -64,7 +73,7 @@ async function initDb() {
 }
 
 function makePublicId() {
-  return "ng_" + Math.floor(1000 + Math.random() * 9000);
+  return "vtx_" + Math.floor(1000 + Math.random() * 9000);
 }
 function signToken(user) {
   return jwt.sign({ id: user.id }, SECRET, { expiresIn: "7d" });
@@ -132,6 +141,42 @@ app.post("/api/login", async (req, res) => {
 app.post("/api/logout", (req, res) => { res.clearCookie("ng_session"); res.json({ ok: true }); });
 app.get("/api/me", auth, (req, res) => res.json({ user: req.user }));
 
+app.get("/api/users/search", auth, async (req, res) => {
+  const q = String(req.query.q || "").trim().replace(/^@/, "");
+  if (q.length < 2) return res.json({ users: [] });
+  const r = await pool.query(
+    "SELECT id,username,public_id FROM users WHERE id<>$1 AND (username ILIKE $2 OR public_id ILIKE $2) ORDER BY username LIMIT 10",
+    [req.user.id, "%" + q + "%"]
+  );
+  res.json({ users: r.rows });
+});
+app.get("/api/friends", auth, async (req, res) => {
+  const r = await pool.query(`
+    SELECT f.id,f.status,f.requester_id,
+      u.id AS user_id,u.username,u.public_id
+    FROM friends f
+    JOIN users u ON u.id=CASE WHEN f.requester_id=$1 THEN f.addressee_id ELSE f.requester_id END
+    WHERE (f.requester_id=$1 OR f.addressee_id=$1)
+    ORDER BY f.created_at DESC
+  `, [req.user.id]);
+  res.json({ friends: r.rows });
+});
+app.post("/api/friends/request", auth, async (req, res) => {
+  const publicId = String(req.body.publicId || "").trim();
+  const found = await pool.query("SELECT id FROM users WHERE public_id=$1 OR LOWER(username)=LOWER($1)", [publicId]);
+  if (!found.rows[0]) return res.status(404).json({ error: "Usuário não encontrado." });
+  const target = found.rows[0].id;
+  if (target === req.user.id) return res.status(400).json({ error: "Você não pode adicionar sua própria conta." });
+  const existing = await pool.query("SELECT id,status FROM friends WHERE (requester_id=$1 AND addressee_id=$2) OR (requester_id=$2 AND addressee_id=$1)", [req.user.id,target]);
+  if (existing.rows[0]) return res.status(409).json({ error: existing.rows[0].status === "accepted" ? "Vocês já são amigos." : "Já existe um pedido entre essas contas." });
+  await pool.query("INSERT INTO friends(requester_id,addressee_id) VALUES($1,$2)", [req.user.id,target]);
+  res.json({ ok: true, message: "Pedido de amizade enviado!" });
+});
+app.post("/api/friends/:id/accept", auth, async (req, res) => {
+  const r = await pool.query("UPDATE friends SET status='accepted' WHERE id=$1 AND addressee_id=$2 AND status='pending' RETURNING id", [req.params.id,req.user.id]);
+  if (!r.rowCount) return res.status(404).json({ error: "Pedido não encontrado." });
+  res.json({ ok: true });
+});
 app.get("/api/communities", auth, async (req, res) => {
   const r = await pool.query(`
     SELECT c.id,c.name,c.description,c.invite_code,
