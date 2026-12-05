@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#090909"><title>NG Call — Converse sem distância</title>
+<meta name="theme-color" content="#090909"><title>VRTX-CALL — Converse sem distância</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
@@ -10,7 +10,7 @@
 <body>
 <div id="toast" class="toast"></div>
 <section id="authScreen" class="auth-screen">
-  <div class="auth-brand"><div class="brand-mark">ng</div><span>NG<span class="muted"> CALL</span></span></div>
+  <div class="auth-brand"><div class="brand-mark">vx</div><span>VRTX<span class="muted"> CALL</span></span></div>
   <div class="auth-card">
     <div class="eyebrow">SEU ESPAÇO. SUA GALERA.</div><h1 id="authTitle">Entre na conversa.</h1>
     <p class="sub" id="authSubtitle">Faça login para encontrar seus grupos e amigos.</p>
@@ -28,21 +28,22 @@
 
 <div id="app" class="app hidden">
   <aside class="sidebar">
-    <div class="side-brand"><div class="brand-mark small">ng</div><span>NG<span class="muted"> CALL</span></span></div>
+    <div class="side-brand"><div class="brand-mark small">vx</div><span>VRTX<span class="muted"> CALL</span></span></div>
     <button class="nav-item active" data-page="home"><span>⌂</span> Início</button>
     <button class="nav-item" data-page="communities"><span>▦</span> Comunidades</button>
     <button class="nav-item" data-page="meetings"><span>◷</span> Reuniões</button>
+    <button class="nav-item" id="friendsNav"><span>♧</span> Amigos</button>
     <div class="side-label">SEUS ESPAÇOS <button id="newCommunity" title="Criar comunidade">＋</button></div>
     <div id="communityList" class="community-list"></div>
     <div class="sidebar-bottom">
-      <div class="avatar" id="sideAvatar">U</div><div class="user-mini"><b id="sideName">Usuário</b><small id="sideId">ng_0000</small></div>
+      <div class="avatar" id="sideAvatar">U</div><div class="user-mini"><b id="sideName">Usuário</b><small id="sideId">vtx_0000</small></div>
       <button id="logout" class="icon-btn" title="Sair">↪</button>
     </div>
   </aside>
   <main class="main">
     <header class="topbar"><div><span class="top-kicker">SEU ESPAÇO DIGITAL</span><h2 id="pageTitle">Início</h2></div><div class="top-actions"><span class="online-dot"></span><span>Conectado</span><button class="avatar top-avatar" id="topAvatar">U</button></div></header>
     <section id="homePage" class="page">
-      <div class="welcome-panel"><div><div class="eyebrow">BEM-VINDO AO NG CALL</div><h1>As melhores conversas<br><span>começam por aqui.</span></h1><p>Crie uma sala, chame seus amigos e compartilhe o momento.</p><button class="primary" id="quickCall">Iniciar uma call <span>↗</span></button></div><div class="welcome-art"><div class="orb orb-one"></div><div class="orb orb-two"></div><div class="art-card"><span class="art-wave">〰</span><b>ng_call</b><small>seu grupo, sua conexão.</small></div></div></div>
+      <div class="welcome-panel"><div><div class="eyebrow">BEM-VINDO AO VRTX-CALL</div><h1>As melhores conversas<br><span>começam por aqui.</span></h1><p>Crie uma sala, chame seus amigos e compartilhe o momento.</p><button class="primary" id="quickCall">Iniciar uma call <span>↗</span></button></div><div class="welcome-art"><div class="orb orb-one"></div><div class="orb orb-two"></div><div class="art-card"><span class="art-wave">〰</span><b>vrtx_call</b><small>seu grupo, sua conexão.</small></div></div></div>
       <div class="section-heading"><div><div class="eyebrow">COMECE AGORA</div><h3>O que vamos fazer?</h3></div></div>
       <div class="action-grid">
         <button class="action-card" id="createFromHome"><span class="action-icon">＋</span><b>Criar comunidade</b><small>Monte um espaço para sua galera.</small></button>
@@ -57,6 +58,7 @@
       <div class="page-intro"><div><div class="eyebrow">SEU LUGAR COM A GALERA</div><h1>Comunidades</h1><p>Crie espaços privados e convide pessoas pelo link.</p></div><button class="primary" id="createCommunityBtn">＋ Criar comunidade</button></div>
       <div id="allCommunities" class="community-cards"></div>
     </section>
+    <section id="friendsPage" class="page hidden"><div class="page-intro"><div><div class="eyebrow">SUA REDE</div><h1>Amigos</h1><p>Encontre pessoas pelo nome de usuário ou ID VRTX.</p></div><button class="primary" id="addFriendBtn">＋ Adicionar amigo</button></div><div id="friendsList" class="community-cards"></div></section>
     <section id="meetingsPage" class="page hidden">
       <div class="page-intro"><div><div class="eyebrow">NÃO PERCA A HORA</div><h1>Reuniões</h1><p>Organize os próximos encontros das suas comunidades.</p></div></div>
       <div class="empty-state"><div class="empty-icon">◷</div><h3>Escolha uma comunidade</h3><p>Abra uma comunidade para agendar e visualizar reuniões.</p></div>
@@ -74,8 +76,8 @@
 <div id="modal" class="modal hidden"><div class="modal-card"><button class="modal-close" id="closeModal">×</button><div id="modalContent"></div></div></div>
 
 <div id="callScreen" class="call-screen hidden">
-  <header class="call-header"><div class="side-brand"><div class="brand-mark small">ng</div><span>NG<span class="muted"> CALL</span></span></div><div class="call-room-label"><span class="online-dot"></span><span id="callRoomName">Sala de chamada</span></div><button id="closeCall" class="icon-btn">×</button></header>
-  <div class="call-stage"><div id="videoGrid" class="video-grid"><div class="call-placeholder"><div class="call-avatar">ng</div><h2>Você está na sala</h2><p>Compartilhe o link da sala com seus amigos.</p><button id="copyCallLink" class="secondary">Copiar link da call</button></div></div></div>
+  <header class="call-header"><div class="side-brand"><div class="brand-mark small">vx</div><span>VRTX<span class="muted"> CALL</span></span></div><div class="call-room-label"><span class="online-dot"></span><span id="callRoomName">Sala de chamada</span></div><button id="closeCall" class="icon-btn">×</button></header>
+  <div class="call-stage"><div id="videoGrid" class="video-grid"><div class="call-placeholder"><div class="call-avatar">vx</div><h2>Você está na sala</h2><p>Compartilhe o link da sala com seus amigos.</p><button id="copyCallLink" class="secondary">Copiar link da call</button></div></div></div>
   <div class="call-controls"><button class="call-control" id="toggleMic"><span>🎙</span><small>Microfone</small></button><button class="call-control" id="toggleCamera"><span>▣</span><small>Câmera</small></button><button class="call-control" id="shareScreen"><span>▤</span><small>Compartilhar tela</small></button><button class="call-control danger" id="leaveCall"><span>☎</span><small>Sair da call</small></button></div>
   <div class="call-note">O navegador pode pedir permissão para usar microfone, câmera ou compartilhar a tela.</div>
 </div>
