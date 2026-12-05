@@ -1,0 +1,22 @@
+databases:
+  - name: ng-call-db
+    databaseName: ngcall
+    user: ngcall
+    plan: free
+
+services:
+  - type: web
+    name: ng-call
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ng-call-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
