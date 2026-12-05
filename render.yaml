@@ -6,7 +6,7 @@ databases:
 
 services:
   - type: web
-    name: ng-call
+    name: vrtx-call
     runtime: node
     plan: free
     buildCommand: npm install
