@@ -1,8 +1,8 @@
 {
-  "name": "ng-call",
+  "name": "vrtx-call",
   "version": "1.0.0",
   "private": true,
-  "description": "NG Call - chamadas, compartilhamento de tela, grupos e comunidades",
+  "description": "VRTX-CALL - chamadas, compartilhamento de tela, grupos e comunidades",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
