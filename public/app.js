@@ -43,7 +43,7 @@ $("#addFriendBtn").onclick=addFriendModal;
 $("#logout").onclick=async()=>{await api("/api/logout",{method:"POST"});me=null;showAuth("login")};
 
 function newRoom(){return "vtx-"+Math.random().toString(36).slice(2,10)}
-function startCall(room=newRoom()){callRoom=room;$("#callRoomName").textContent=room;$("#callScreen").classList.remove("hidden");$("#videoGrid").innerHTML=`<div class="call-placeholder"><div class="call-avatar">ng</div><h2>Conectando sua sala...</h2><p>Compartilhe o link para chamar seus amigos.</p><button id="copyCallLink" class="secondary">Copiar link da call</button></div>`;$("#copyCallLink").onclick=()=>copyText(location.origin+"/?call="+room);socket.emit("call:join",room);history.replaceState({}, "", "/?call="+room);joinMedia();}
+function startCall(room=newRoom()){callRoom=room;$("#callRoomName").textContent=room;$("#callScreen").classList.remove("hidden");$("#videoGrid").innerHTML=`<div class="call-placeholder"><div class="call-avatar">ng</div><h2>Conectando sua sala...</h2><p>Compartilhe o link para chamar seus amigos.</p><button id="copyCallLink" class="secondary">Copiar link da call</button></div>`;$("#copyCallLink").onclick=()=>copyText(location.origin+"/?call="+room);history.replaceState({}, "", "/?call="+room);joinMedia().then(()=>socket.emit("call:join",room));}
 $("#quickCall").onclick=$("#communityCall").onclick=()=>startCall();
 async function joinMedia(){try{localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});addVideo("Você",localStream,true);}catch(e){toast("Microfone não disponível. Você pode entrar sem áudio.");}
  socket.off("call:peers");socket.off("call:peer-joined");socket.off("call:signal");socket.off("call:peer-left");
@@ -52,12 +52,39 @@ async function joinMedia(){try{localStream=await navigator.mediaDevices.getUserM
  socket.on("call:signal",async({from,signal})=>{let pc=peers[from]||makePeer(from,false);try{if(signal.description){await pc.setRemoteDescription(signal.description);if(signal.description.type==="offer"){await pc.setLocalDescription(await pc.createAnswer());socket.emit("call:signal",{to:from,signal:{description:pc.localDescription}})}}else if(signal.candidate)await pc.addIceCandidate(signal.candidate)}catch(e){console.error(e)}});
  socket.on("call:peer-left",id=>{peers[id]?.close();delete peers[id];document.querySelector(`[data-peer="${id}"]`)?.remove()});
 }
-function makePeer(id,initiator){const pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});peers[id]=pc;(localStream?.getTracks()||[]).forEach(t=>pc.addTrack(t,localStream));pc.onicecandidate=e=>{if(e.candidate)socket.emit("call:signal",{to:id,signal:{candidate:e.candidate}})};pc.ontrack=e=>addVideo("Participante",e.streams[0],false,id);if(initiator)pc.createOffer().then(o=>pc.setLocalDescription(o)).then(()=>socket.emit("call:signal",{to:id,signal:{description:pc.localDescription}}));return pc;}
+function makePeer(id,initiator){
+ const pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
+ peers[id]=pc;
+ (localStream?.getAudioTracks()||[]).forEach(t=>pc.addTrack(t,localStream));
+ pc.addTransceiver("video",{direction:"sendrecv"});
+ pc.onicecandidate=e=>{if(e.candidate)socket.emit("call:signal",{to:id,signal:{candidate:e.candidate}})};
+ pc.ontrack=e=>{const stream=e.streams[0]||new MediaStream([e.track]);addVideo("Participante",stream,false,id)};
+ pc.onnegotiationneeded=async()=>{try{if(!initiator && pc.signalingState!=="stable")return;await pc.setLocalDescription(await pc.createOffer());socket.emit("call:signal",{to:id,signal:{description:pc.localDescription}})}catch(e){console.error("Falha ao negociar mídia:",e)}};
+ return pc;
+}
 function addVideo(name,stream,local,id="local"){let tile=document.querySelector(`[data-peer="${id}"]`);if(!tile){tile=document.createElement("div");tile.className="video-tile";tile.dataset.peer=id;$("#videoGrid").innerHTML=$("#videoGrid").querySelector(".call-placeholder")?"":$("#videoGrid").innerHTML;$("#videoGrid").append(tile)}tile.innerHTML=`<video autoplay playsinline ${local?"muted":""}></video><div class="video-label">${name}</div>`;tile.querySelector("video").srcObject=stream;}
 async function toggleMic(){if(!localStream)return toast("Entre na call com o microfone permitido.");const t=localStream.getAudioTracks()[0];if(!t)return;t.enabled=!t.enabled;$("#toggleMic").classList.toggle("off",!t.enabled);$("#toggleMic small").textContent=t.enabled?"Microfone":"Microfone desligado";}
 $("#toggleMic").onclick=toggleMic;
 $("#toggleCamera").onclick=async()=>{try{if(!localStream)localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:true});else if(!localStream.getVideoTracks().length){const s=await navigator.mediaDevices.getUserMedia({video:true});s.getVideoTracks().forEach(t=>{localStream.addTrack(t);Object.values(peers).forEach(p=>p.addTrack(t,localStream))})}else{const t=localStream.getVideoTracks()[0];t.enabled=!t.enabled;$("#toggleCamera").classList.toggle("off",!t.enabled)}}catch(e){toast("Câmera não disponível ou permissão negada.")}};
-$("#shareScreen").onclick=async()=>{try{screenStream=await navigator.mediaDevices.getDisplayMedia({video:true});const track=screenStream.getVideoTracks()[0];Object.values(peers).forEach(pc=>{const sender=pc.getSenders().find(s=>s.track?.kind==="video");if(sender)sender.replaceTrack(track);else pc.addTrack(track,screenStream)});addVideo("Sua tela",screenStream,true,"screen");track.onended=()=>{document.querySelector('[data-peer="screen"]')?.remove();toast("Compartilhamento encerrado.")}}catch(e){toast("Compartilhamento cancelado.")}};
+$("#shareScreen").onclick=async()=>{
+ try{
+  screenStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30},audio:false});
+  const track=screenStream.getVideoTracks()[0];
+  for(const pc of Object.values(peers)){
+   const sender=pc.getTransceivers().find(t=>t.receiver.track.kind==="video")?.sender;
+   if(sender)await sender.replaceTrack(track);
+  }
+  addVideo("Sua tela",screenStream,true,"screen");
+  track.onended=async()=>{
+   for(const pc of Object.values(peers)){
+    const sender=pc.getTransceivers().find(t=>t.receiver.track.kind==="video")?.sender;
+    if(sender)await sender.replaceTrack(null).catch(()=>{});
+   }
+   document.querySelector('[data-peer="screen"]')?.remove();
+   screenStream=null;toast("Compartilhamento encerrado.");
+  };
+ }catch(e){toast("Compartilhamento cancelado.");}
+};
 async function leaveCall(){if(callRoom)socket.emit("call:leave",callRoom);Object.values(peers).forEach(p=>p.close());peers={};localStream?.getTracks().forEach(t=>t.stop());screenStream?.getTracks().forEach(t=>t.stop());localStream=null;screenStream=null;callRoom=null;$("#callScreen").classList.add("hidden");history.replaceState({}, "", "/");}
 $("#leaveCall").onclick=$("#closeCall").onclick=leaveCall;
 (async()=>{try{await boot()}catch{showAuth("login")}})();
