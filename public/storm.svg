@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" fill="none">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#050609"/><stop offset=".55" stop-color="#17191e"/><stop offset="1" stop-color="#08090d"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#c9cbd0" stop-opacity=".32"/><stop offset="1" stop-color="#7d828c" stop-opacity="0"/></radialGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="34"/></filter>
+ <filter id="soft"><feGaussianBlur stdDeviation="8"/></filter>
+</defs>
+<path fill="url(#sky)" d="M0 0h1600v1000H0z"/>
+<ellipse cx="1010" cy="340" rx="500" ry="330" fill="url(#glow)" filter="url(#blur)"/>
+<g fill="#090a0e">
+ <path d="M0 0h1600v280c-130-54-180 20-280-9-105-30-170-100-275-62-92 34-122 109-225 82-110-29-133-112-247-81-108 30-142 106-251 78C206 270 116 206 0 266z"/>
+ <path d="M0 230c120-78 177-28 261-70 83-41 104-114 212-96 89 15 114 83 202 70 94-14 130-101 238-70 95 28 117 103 215 95 100-8 149-88 247-57 93 30 125 95 225 85v230H0z"/>
+ <path d="M0 1000V610c92-56 151-20 226-71 76-51 100-136 202-124 93 11 118 89 212 74 97-15 132-110 237-80 97 28 122 103 224 95 98-8 150-83 244-53 91 30 145 95 255 77v472z"/>
+</g>
+<g fill="#24262d" opacity=".8">
+ <path d="M120 260c65-83 154-80 214-27 53-73 163-74 207 7 74-33 153 4 174 69H70c-7-19 16-38 50-49z"/>
+ <path d="M920 210c62-74 151-69 199-13 63-60 163-45 190 25 83-18 147 27 160 90H850c-5-44 22-78 70-102z"/>
+ <path d="M420 780c68-73 150-62 197-8 69-52 158-29 179 41 81-5 139 48 139 105H320c-1-65 35-112 100-138z"/>
+</g>
+<g stroke="#e2e5ec" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".88">
+ <path d="M1050 80 1018 173 1061 209 1000 290 1043 333 980 424 1015 470 950 570 990 619 923 720 950 761 892 853"/>
+ <path d="M1018 173 945 194 911 251 850 265 819 318"/>
+ <path d="M1000 290 1085 306 1120 367 1192 380 1240 445"/>
+ <path d="M980 424 900 447 865 503 803 527"/>
+ <path d="M1015 470 1090 490 1124 552 1194 574 1232 640"/>
+ <path d="M950 570 880 603 843 668 785 697"/>
+ <path d="M990 619 1068 650 1101 716 1171 743"/>
+</g>
+<g stroke="#fff" stroke-width="15" opacity=".12" filter="url(#soft)">
+ <path d="M1050 80 1018 173 1061 209 1000 290 1043 333 980 424 1015 470 950 570 990 619 923 720 950 761 892 853"/>
+</g>
+<g fill="#0a0b0f" opacity=".7"><path d="M0 0h300l-45 100-115 70L0 140z"/><path d="M1450 0h150v250l-93-42-67-97z"/></g>
+</svg>
