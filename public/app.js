@@ -37,7 +37,28 @@ $("#scheduleInCommunity").onclick=scheduleModal;
 $("#copyInvite").onclick=$("#copyInvite2").onclick=()=>{if(!currentCommunity)return;copyText(location.origin+"/?invite="+currentCommunity.invite_code)};
 function copyText(s){navigator.clipboard?.writeText(s).then(()=>toast("Link copiado!")).catch(()=>toast(s));}
 $("#friendsNav").onclick=()=>{showPage("friends");loadFriends()};
-async function loadFriends(){try{const d=await api("/api/friends");const list=$("#friendsList");list.innerHTML=d.friends.length?d.friends.map(f=>`<div class="community-card"><div class="community-symbol">♧</div><b>${esc(f.username)}</b><p>${esc(f.user_id===me.id?"Você":f.public_id)}</p><small>${f.status==="accepted"?"Amigo":"Pedido pendente"} ${f.status==="pending"&&f.requester_id!==me.id?"· <button class='text-btn' data-accept='${f.id}'>Aceitar</button>":""}</small></div>`).join(""):`<div class="empty-state"><h3>Você ainda não tem amigos</h3><p>Adicione alguém pelo nome de usuário ou ID VRTX.</p></div>`;list.querySelectorAll("[data-accept]").forEach(b=>b.onclick=async()=>{try{await api("/api/friends/"+b.dataset.accept+"/accept",{method:"POST"});loadFriends();toast("Pedido aceito!")}catch(e){toast(e.message)}})}catch(e){toast(e.message)}}
+async function loadFriends(){
+ try {
+  const d=await api("/api/friends");
+  const list=$("#friendsList");
+  list.innerHTML=d.friends.length?d.friends.map(f=>{
+   const incoming=f.status==="pending" && Number(f.requester_id)!==Number(me.id);
+   const status=f.status==="accepted"?"Amigo":incoming?"Pedido recebido":"Pedido enviado";
+   return `<div class="community-card friend-card"><div class="community-symbol">♧</div><b>${esc(f.username)}</b><p>${esc(f.public_id)}</p><small>${status}</small>${incoming?`<button class="primary friend-accept" data-accept="${f.id}">Aceitar pedido</button>`:""}</div>`;
+  }).join(""):`<div class="empty-state"><h3>Você ainda não tem amigos</h3><p>Adicione alguém pelo nome de usuário ou ID VRTX.</p></div>`;
+  list.querySelectorAll("[data-accept]").forEach(button=>button.onclick=async()=>{
+   button.disabled=true;button.textContent="Aceitando...";
+   try {
+    await api("/api/friends/"+encodeURIComponent(button.dataset.accept)+"/accept",{method:"POST"});
+    await loadFriends();
+    toast("Pedido aceito! Vocês agora são amigos.");
+   } catch(error) {
+    button.disabled=false;button.textContent="Aceitar pedido";
+    toast(error.message);
+   }
+  });
+ } catch(error) { toast(error.message); }
+}
 function addFriendModal(){modal(`<h2>Adicionar amigo</h2><p>Pesquise pelo nome de usuário ou ID VRTX.</p><form id="friendSearchForm"><div class="field"><label>Usuário ou ID</label><input id="friendQuery" required minlength="2" placeholder="ex: vtx_1234 ou felipe"></div><button class="primary full">Pesquisar</button></form><div id="friendResults"></div>`);$("#friendSearchForm").onsubmit=async e=>{e.preventDefault();try{const d=await api("/api/users/search?q="+encodeURIComponent($("#friendQuery").value));const box=$("#friendResults");box.innerHTML=d.users.length?d.users.map(u=>`<div class="meeting-item"><b>${esc(u.username)}</b><small>${esc(u.public_id)}</small><button class="secondary" data-add="${esc(u.public_id)}">Adicionar</button></div>`).join(""):"<p>Nenhum usuário encontrado.</p>";box.querySelectorAll("[data-add]").forEach(b=>b.onclick=async()=>{try{const r=await api("/api/friends/request",{method:"POST",body:JSON.stringify({publicId:b.dataset.add})});toast(r.message);b.disabled=true;b.textContent="Enviado"}catch(e){toast(e.message)}})}catch(e){toast(e.message)}}}
 $("#addFriendBtn").onclick=addFriendModal;
 $("#logout").onclick=async()=>{await api("/api/logout",{method:"POST"});me=null;showAuth("login")};
@@ -66,24 +87,42 @@ function addVideo(name,stream,local,id="local"){let tile=document.querySelector(
 async function toggleMic(){if(!localStream)return toast("Entre na call com o microfone permitido.");const t=localStream.getAudioTracks()[0];if(!t)return;t.enabled=!t.enabled;$("#toggleMic").classList.toggle("off",!t.enabled);$("#toggleMic small").textContent=t.enabled?"Microfone":"Microfone desligado";}
 $("#toggleMic").onclick=toggleMic;
 $("#toggleCamera").onclick=async()=>{try{if(!localStream)localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:true});else if(!localStream.getVideoTracks().length){const s=await navigator.mediaDevices.getUserMedia({video:true});s.getVideoTracks().forEach(t=>{localStream.addTrack(t);Object.values(peers).forEach(p=>p.addTrack(t,localStream))})}else{const t=localStream.getVideoTracks()[0];t.enabled=!t.enabled;$("#toggleCamera").classList.toggle("off",!t.enabled)}}catch(e){toast("Câmera não disponível ou permissão negada.")}};
+async function setScreenTrack(track){
+ const entries=Object.entries(peers);
+ for(const [peerId,pc] of entries){
+  if(pc.signalingState==="closed")continue;
+  let transceiver=pc.getTransceivers().find(t=>t.sender && t.receiver && t.receiver.track && t.receiver.track.kind==="video");
+  if(!transceiver) transceiver=pc.addTransceiver("video",{direction:"sendrecv"});
+  try {
+   await transceiver.sender.replaceTrack(track);
+   if(transceiver.direction!=="sendrecv") transceiver.direction="sendrecv";
+  } catch(error) {
+   console.error("Não foi possível enviar a tela para",peerId,error);
+   toast("Não foi possível enviar a tela para um participante.");
+  }
+ }
+}
 $("#shareScreen").onclick=async()=>{
  try{
-  screenStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30},audio:false});
+  if(!navigator.mediaDevices?.getDisplayMedia) throw new Error("Seu navegador não permite compartilhar a tela.");
+  screenStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:24,max:30}},audio:false});
   const track=screenStream.getVideoTracks()[0];
-  for(const pc of Object.values(peers)){
-   const sender=pc.getTransceivers().find(t=>t.receiver.track.kind==="video")?.sender;
-   if(sender)await sender.replaceTrack(track);
-  }
+  if(!track) throw new Error("Nenhuma tela foi selecionada.");
   addVideo("Sua tela",screenStream,true,"screen");
+  await setScreenTrack(track);
+  toast("Tela compartilhada com a chamada.");
   track.onended=async()=>{
-   for(const pc of Object.values(peers)){
-    const sender=pc.getTransceivers().find(t=>t.receiver.track.kind==="video")?.sender;
-    if(sender)await sender.replaceTrack(null).catch(()=>{});
-   }
+   await setScreenTrack(null);
    document.querySelector('[data-peer="screen"]')?.remove();
-   screenStream=null;toast("Compartilhamento encerrado.");
+   screenStream=null;
+   toast("Compartilhamento encerrado.");
   };
- }catch(e){toast("Compartilhamento cancelado.");}
+ }catch(error){
+  console.error("Erro ao compartilhar tela:",error);
+  screenStream?.getTracks().forEach(t=>t.stop());
+  screenStream=null;
+  toast(error.message||"Não foi possível compartilhar a tela.");
+ }
 };
 async function leaveCall(){if(callRoom)socket.emit("call:leave",callRoom);Object.values(peers).forEach(p=>p.close());peers={};localStream?.getTracks().forEach(t=>t.stop());screenStream?.getTracks().forEach(t=>t.stop());localStream=null;screenStream=null;callRoom=null;$("#callScreen").classList.add("hidden");history.replaceState({}, "", "/");}
 $("#leaveCall").onclick=$("#closeCall").onclick=leaveCall;

@@ -173,9 +173,36 @@ app.post("/api/friends/request", auth, async (req, res) => {
   res.json({ ok: true, message: "Pedido de amizade enviado!" });
 });
 app.post("/api/friends/:id/accept", auth, async (req, res) => {
-  const r = await pool.query("UPDATE friends SET status='accepted' WHERE id=$1 AND addressee_id=$2 AND status='pending' RETURNING id", [req.params.id,req.user.id]);
-  if (!r.rowCount) return res.status(404).json({ error: "Pedido não encontrado." });
-  res.json({ ok: true });
+  try {
+    const requestId = Number(req.params.id);
+    if (!Number.isInteger(requestId) || requestId < 1) {
+      return res.status(400).json({ error: "Pedido de amizade inválido." });
+    }
+    const found = await pool.query(
+      "SELECT id, requester_id, addressee_id, status FROM friends WHERE id=$1 AND (requester_id=$2 OR addressee_id=$2)",
+      [requestId, req.user.id]
+    );
+    const request = found.rows[0];
+    if (!request) return res.status(404).json({ error: "Esse pedido não existe mais. Atualize a lista de amigos." });
+    if (request.status === "accepted") return res.json({ ok: true, alreadyAccepted: true });
+    if (request.addressee_id !== req.user.id) {
+      return res.status(403).json({ error: "Somente quem recebeu o pedido pode aceitá-lo." });
+    }
+    const updated = await pool.query(
+      "UPDATE friends SET status='accepted' WHERE id=$1 AND addressee_id=$2 AND status='pending' RETURNING id",
+      [requestId, req.user.id]
+    );
+    if (!updated.rowCount) {
+      const check = await pool.query("SELECT status FROM friends WHERE id=$1", [requestId]);
+      if (check.rows[0]?.status !== "accepted") {
+        return res.status(409).json({ error: "Não foi possível concluir o pedido. Atualize a lista e tente novamente." });
+      }
+    }
+    res.json({ ok: true });
+  } catch (error) {
+    console.error("Erro ao aceitar pedido de amizade:", error);
+    res.status(500).json({ error: "Erro no servidor ao aceitar o pedido. Tente novamente." });
+  }
 });
 app.get("/api/communities", auth, async (req, res) => {
   const r = await pool.query(`

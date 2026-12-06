@@ -3,3 +3,25 @@
 @media(max-width:650px){.sidebar{position:relative;width:100%;height:auto;inset:auto;padding:13px;display:grid;grid-template-columns:1fr 1fr;gap:6px}.side-brand{grid-column:1/-1;margin:0 5px 8px}.nav-item{margin:0}.side-label,.community-list,.sidebar-bottom{display:none}.main{margin:0;padding:0 15px 30px}.topbar{height:72px}.welcome-panel{padding:25px;min-height:260px}.welcome-panel h1{font-size:27px}.welcome-art{display:none}.action-grid{grid-template-columns:1fr}.action-card{min-height:110px}.page-intro,.community-header{align-items:flex-start;gap:14px;flex-direction:column}.community-head-actions{width:100%;flex-wrap:wrap}.community-layout{grid-template-columns:1fr}.chat-panel{min-height:430px}.messages{height:300px}.auth-card{padding:26px}.call-stage{padding:12px}.call-controls{gap:6px;padding:10px 5px}.call-control{width:82px}.call-header{padding:0 14px}.community-cards{grid-template-columns:1fr 1fr}}
 
 #friendsList .community-card{cursor:default}#friendResults{margin-top:14px}#friendResults .meeting-item{display:flex;align-items:center;justify-content:space-between;gap:10px}#friendResults .meeting-item small{margin-left:auto}
+
+
+/* Fundo de tempestade VRTX-CALL */
+body{
+ background-color:#08090c;
+ background-image:
+  linear-gradient(180deg,rgba(5,6,9,.66),rgba(5,6,9,.82)),
+  url("/storm.svg");
+ background-size:cover;
+ background-position:center;
+ background-attachment:fixed;
+}
+.auth-screen{background:linear-gradient(180deg,rgba(5,6,9,.58),rgba(5,6,9,.78))}
+.sidebar{background:rgba(9,10,13,.88);backdrop-filter:blur(16px)}
+.main{position:relative}
+.welcome-panel,.action-card,.community-card,.chat-panel,.right-panel,.modal-card,.auth-card{
+ background-color:rgba(15,16,20,.86);
+ backdrop-filter:blur(12px);
+}
+.friend-card{cursor:default!important}
+.friend-accept{margin-top:12px;padding:9px 13px;font-size:11px}
+.video-tile{background:#090a0d}
